@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TruthCheck AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>TruthFake Check AI</h1>
+            <p>AI-Powered Fake News Detection</p>
+        </header>
+
+        <div class="input-area">
+            <textarea id="newsInput" placeholder="Paste news article or headline here..."></textarea>
+            <button id="analyzeBtn" onclick="analyzeNews()">
+                <span id="btnText">Analyze News</span>
+                <div id="loader" class="loader hidden"></div>
+            </button>
+        </div>
+
+        <div id="resultCard" class="result-card hidden">
+            <div class="result-header">
+                <span class="label">Analysis:</span>
+                <span id="statusText"></span>
+            </div>
+            <!-- <div class="score-header">
+                <span id="Score-label">Score: </span>
+                <span id="score"></span>
+            </div> -->
+            <p id="explanationText"></p>
+
+            <button class="toggle-btn" id="toggleBtn" onclick="toggleGoogleData()">
+                View Google Verification Details
+            </button>
+
+            <div id="googleContainer" class="google-container hidden">
+                <div class="google-card">
+                    <small id="sourceTypeLabel">TOP SEARCH RESULT</small>
+                    <a id="sourceLink" href="#" target="_blank" rel="noopener noreferrer"></a>
+                    <p id="snippetText"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+<!-- <script async src="https://cse.google.com/cse.js?cx=a0c7e919d1f374f24">
+</script>
+<div class="gcse-search"></div> -->
+
+    <script>
+        function toggleGoogleData() {
+            const container = document.getElementById('googleContainer');
+            container.classList.toggle('hidden');
+        }
+
+        async function analyzeNews() {
+            const text = document.getElementById('newsInput').value.trim();
+            const btn = document.getElementById('analyzeBtn');
+            const resultCard = document.getElementById('resultCard');
+            const googleContainer = document.getElementById('googleContainer');
+            const toggleBtn = document.getElementById('toggleBtn');
+            
+            if(!text) return alert("Please enter some text!");
+
+            // Reset UI for new generation
+            btn.disabled = true;
+            document.getElementById('btnText').innerText = "Analyzing...";
+            document.getElementById('loader').classList.remove('hidden');
+            resultCard.classList.add('hidden');
+            googleContainer.classList.add('hidden'); 
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ news_text: text })
+                });
+
+                const data = await response.json();
+
+                // 1. Update Status Text and Color
+                const status = document.getElementById('statusText');
+                status.innerText = data.status;
+
+                // Handle CSS Classes based on results
+                if (data.is_short) {
+                    status.className = 'status-neutral';
+                    // Auto-show google data if the AI is skipping stylistic analysis
+                    googleContainer.classList.remove('hidden');
+                    toggleBtn.innerText = "Hide Google Verification";
+                } else {
+                    status.className = data.status === 'Fake' ? 'status-fake' : 'status-real';
+                    toggleBtn.innerText = "View Google Verification Details";
+                }
+                // confidence score
+                // document.getElementById('score').innerText = data.confidence;
+                // 2. Update Explanation
+                document.getElementById('explanationText').innerText = data.explanation;
+                
+                // 3. Update Google Container Data
+                document.getElementById('sourceTypeLabel').innerText = data.is_short ? "FACT-CHECK SEARCH" : "TOP SEARCH RESULT";
+                document.getElementById('sourceLink').href = data.verification.url;
+                document.getElementById('sourceLink').innerText = data.verification.title;
+                document.getElementById('snippetText').innerText = data.verification.snippet;
+
+                resultCard.classList.remove('hidden');
+            } catch (e) {
+                console.error(e);
+                alert("Error connecting to server.");
+            } finally {
+                btn.disabled = false;
+                document.getElementById('btnText').innerText = "Analyze News";
+                document.getElementById('loader').classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
